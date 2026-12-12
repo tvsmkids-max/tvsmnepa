@@ -1,6 +1,7 @@
 "use strict";
 
 const { oid, text } = require("../utils/safeId");
+const { sanitizePolicy } = require("../utils/accessPolicy");
 
 const mongoose = require("mongoose");
 const Attendance = require("../models/Attendance.model");
@@ -133,7 +134,9 @@ class ExternalApiService {
       .lean();
   }
 
-  async createKey({ label, expiresAt = null, allowedOrigins = [], createdBy }) {
+  async createKey({ label, expiresAt = null, allowedOrigins = [], createdBy, policy: rawPolicy = {} }) {
+    const checked = sanitizePolicy(rawPolicy);
+    if (checked.error) throwError(checked.error, 400);
     const { rawKey, keyPrefix, keyHash } = ExternalApiKey.generateKeyPair();
 
     const normalizedOrigins = Array.isArray(allowedOrigins)
@@ -152,6 +155,7 @@ class ExternalApiService {
       allowedOrigins: normalizedOrigins,
       expiresAt: expiresAt ? new Date(expiresAt) : null,
       createdBy,
+      ...checked.policy,
     });
 
     const safeDoc = created.toObject();
@@ -161,6 +165,33 @@ class ExternalApiService {
       key: safeDoc,
       apiKey: rawKey, // Returned ONCE at creation time
     };
+  }
+
+  /** Change what an existing key may read, its label, origins or expiry. The key itself never changes. */
+  async updateKey(id, body = {}) {
+    if (!mongoose.Types.ObjectId.isValid(id)) throwError("Invalid key ID.", 400);
+    const checked = sanitizePolicy(body);
+    if (checked.error) throwError(checked.error, 400);
+    const set = { ...checked.policy };
+    if (body.label !== undefined) {
+      const label = String(body.label).trim();
+      if (!label) throwError("Label is required.", 400);
+      set.label = label.slice(0, 100);
+    }
+    if (body.allowedOrigins !== undefined) {
+      const list = Array.isArray(body.allowedOrigins) ? body.allowedOrigins : String(body.allowedOrigins).split(",");
+      set.allowedOrigins = list.map((o) => String(o).trim()).filter(Boolean);
+    }
+    if (body.expiresAt !== undefined) {
+      if (body.expiresAt === null || body.expiresAt === "") set.expiresAt = null;
+      else {
+        const d = new Date(body.expiresAt);
+        if (Number.isNaN(d.getTime())) throwError("Invalid expiry date.", 400);
+        set.expiresAt = d;
+      }
+    }
+    if (body.isActive === true) set.isActive = true;
+    return ExternalApiKey.findByIdAndUpdate(id, { $set: set }, { new: true }).select("-keyHash").lean();
   }
 
   async revokeKey(id) {

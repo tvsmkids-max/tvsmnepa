@@ -16,12 +16,13 @@ const listKeys = asyncHandler(async (req, res) => {
 });
 
 const createKey = asyncHandler(async (req, res) => {
-  const { label, expiresAt, allowedOrigins } = req.body;
+  const { label, expiresAt, allowedOrigins, scopes, hidePersonalDetails, allowedClassIds, maxPastDays, rateLimitPerMinute } = req.body;
   const result = await externalApiService.createKey({
     label,
     expiresAt,
     allowedOrigins,
     createdBy: req.user._id,
+    policy: { scopes, hidePersonalDetails, allowedClassIds, maxPastDays, rateLimitPerMinute },
   });
 
   if (req.audit) {
@@ -39,6 +40,23 @@ const createKey = asyncHandler(async (req, res) => {
       "External API key generated. Copy this secret key now — it will not be shown again.",
     data: result,
   });
+});
+
+const updateKey = asyncHandler(async (req, res) => {
+  const updated = await externalApiService.updateKey(req.params.id, req.body || {});
+  if (!updated) {
+    return sendResponse(res).notFound({ message: "External API key not found" });
+  }
+  if (req.audit) {
+    await req.audit({
+      action: "UPDATE",
+      module: "Settings",
+      description: `Changed settings of external API key "${updated.label}" (${updated.keyPrefix})`,
+      resourceId: updated._id,
+      resourceType: "ExternalApiKey",
+    });
+  }
+  return sendResponse(res).success({ message: "API key updated", data: updated });
 });
 
 const revokeKey = asyncHandler(async (req, res) => {
@@ -201,6 +219,7 @@ const getMonthlySummary = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  updateKey,
   listKeys,
   createKey,
   revokeKey,

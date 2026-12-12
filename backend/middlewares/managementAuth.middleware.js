@@ -3,6 +3,7 @@
 const ManagementAccess = require("../models/ManagementAccess.model");
 const { continueInSchool } = require("./tenant.middleware");
 const { sendResponse } = require("../utils/apiResponse");
+const accessLog = require("../services/accessLog.service");
 
 /**
  * Validates management secret key from URL params
@@ -32,7 +33,40 @@ const validateManagementKey = async (req, res, next) => {
 
     req.managementAccess = access;
     const tagged = await ManagementAccess.findById(access._id).select("+school").lean();
-    return continueInSchool(req, res, next, tagged && tagged.school);
+    const schoolId = tagged && tagged.school;
+
+    // One usage-log row per request. The secret key is never written: the path shows only what was asked for.
+    const started = Date.now();
+    const rest = String(req.path || "").split("/").filter(Boolean).slice(1); // drop the key segment
+    res.on("finish", () => {
+      accessLog.record(
+        {
+          kind: "management",
+          keyId: access._id,
+          keyLabel: access.label,
+          method: req.method,
+          endpoint: rest[0] || "",
+          path: `/management/***/${rest.join("/")}`,
+          status: res.statusCode,
+          reason: res.locals.accessReason || "",
+          ip: req.ip,
+          ms: Date.now() - started,
+        },
+        schoolId,
+      );
+    });
+
+    return continueInSchool(req, res, (err) => {
+      if (err) return next(err);
+      if (req.school && req.school.features && req.school.features.managementLinks === false) {
+        res.locals.accessReason = "Management links are turned off for this school";
+        return sendResponse(res).error({
+          statusCode: 403,
+          message: "Management links are turned off for this school. Please contact support.",
+        });
+      }
+      return next();
+    }, schoolId);
   } catch (err) {
     return sendResponse(res).serverError({
       message: "Access validation failed",

@@ -6,6 +6,32 @@ const { continueInSchool } = require("./tenant.middleware");
 const env = require("../config/env");
 const { sendResponse } = require("../utils/apiResponse");
 const { getClientIp } = require("./audit.middleware");
+const accessLog = require("../services/accessLog.service");
+const { endpointFor, checkRequest, shapeResponse, createLimiter } = require("../utils/accessPolicy");
+
+const limiter = createLimiter();
+
+const FEATURE_OFF = "API access is turned off for this school. Please contact support.";
+
+// Records a refused request for a key we can identify, so the school sees blocked attempts too.
+const logRefusal = async (req, keyDoc, status, reason) => {
+  if (!keyDoc) return;
+  await accessLog.record(
+    {
+      kind: "api",
+      keyId: keyDoc._id,
+      keyLabel: keyDoc.label,
+      method: req.method,
+      endpoint: endpointFor(req.path) || "",
+      path: `${req.baseUrl}${req.path}`,
+      status,
+      outcome: "blocked",
+      reason,
+      ip: getClientIp(req),
+    },
+    keyDoc.school,
+  );
+};
 
 const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -86,6 +112,11 @@ const validateExternalApiKey = async (req, res, next) => {
     // 2. Check database-managed API keys
     const keyDoc = await ExternalApiKey.validateKey(providedKey);
     if (!keyDoc) {
+      const known = await ExternalApiKey.findAnyByKey(providedKey);
+      if (known) {
+        const expired = known.expiresAt && new Date(known.expiresAt) < new Date();
+        await logRefusal(req, known, 401, expired ? "Key expired" : "Key revoked");
+      }
       return sendResponse(res).unauthorized({
         message: "Invalid, revoked, or expired external API key.",
       });
@@ -99,6 +130,8 @@ const validateExternalApiKey = async (req, res, next) => {
       keyDoc.allowedOrigins.length > 0 &&
       !keyDoc.allowedOrigins.includes(origin)
     ) {
+      const withSchool = await ExternalApiKey.findById(keyDoc._id).select("+school").lean();
+      await logRefusal(req, withSchool, 403, `Origin not allowed: ${String(origin).slice(0, 100)}`);
       return sendResponse(res).forbidden({
         message: `Origin ${origin} is not authorized for this API key.`,
       });
@@ -111,6 +144,13 @@ const validateExternalApiKey = async (req, res, next) => {
       id: keyDoc._id,
       label: keyDoc.label,
       keyPrefix: keyDoc.keyPrefix,
+      policy: {
+        scopes: keyDoc.scopes || [],
+        hidePersonalDetails: !!keyDoc.hidePersonalDetails,
+        allowedClassIds: keyDoc.allowedClassIds || [],
+        maxPastDays: keyDoc.maxPastDays || null,
+        rateLimitPerMinute: keyDoc.rateLimitPerMinute || null,
+      },
     };
 
     // The key only ever reads its own school's data.
@@ -124,7 +164,69 @@ const validateExternalApiKey = async (req, res, next) => {
   }
 };
 
+/**
+ * Runs after the key is accepted and the school is known: owner switch, what the key may read,
+ * its per-minute limit, trimming of personal details, and the usage log row for every request.
+ */
+const enforceKeyPolicy = (req, res, next) => {
+  const client = req.externalClient || {};
+  const policy = client.policy || {};
+  const endpoint = endpointFor(req.path);
+  const started = Date.now();
+  const schoolId = req.school ? req.school._id : null;
+  const keyId = client.id && client.id !== "env" ? client.id : null;
+
+  res.on("finish", () => {
+    accessLog.record(
+      {
+        kind: "api",
+        keyId,
+        keyLabel: client.label,
+        method: req.method,
+        endpoint: endpoint || "",
+        path: `${req.baseUrl}${req.path}`,
+        status: res.statusCode,
+        reason: res.locals.accessReason || "",
+        ip: getClientIp(req),
+        ms: Date.now() - started,
+      },
+      schoolId,
+    );
+  });
+
+  const refuse = (statusCode, message) => {
+    res.locals.accessReason = message;
+    return sendResponse(res).error({ statusCode, message });
+  };
+
+  if (req.school && req.school.features && req.school.features.externalApi === false) {
+    return refuse(403, FEATURE_OFF);
+  }
+  const verdict = checkRequest(policy, endpoint, { params: { classId: (req.path.match(/^\/classes\/([^/]+)\/attendance/) || [])[1] }, query: req.query });
+  if (!verdict.ok) return refuse(verdict.statusCode, verdict.message);
+  if (keyId && !limiter.take(keyId, policy.rateLimitPerMinute)) {
+    res.setHeader("Retry-After", "60");
+    return refuse(429, "This API key has reached its requests-per-minute limit.");
+  }
+
+  const send = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode < 400 && body && body.success !== false && body.data !== undefined) {
+      const shaped = shapeResponse(policy, endpoint, body.data);
+      if (shaped.deny) {
+        res.statusCode = shaped.deny.statusCode;
+        res.locals.accessReason = shaped.deny.message;
+        return send({ success: false, statusCode: shaped.deny.statusCode, message: shaped.deny.message });
+      }
+      return send({ ...body, data: shaped.data });
+    }
+    return send(body);
+  };
+  return next();
+};
+
 module.exports = {
   enforceReadOnly,
   validateExternalApiKey,
+  enforceKeyPolicy,
 };

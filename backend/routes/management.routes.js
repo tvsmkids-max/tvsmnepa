@@ -23,6 +23,12 @@ router.post(
   managementController.createAccessUrl,
 );
 router.patch(
+  "/admin/access-urls/:id",
+  authenticate,
+  adminOnly,
+  managementController.updateAccessUrl,
+);
+router.patch(
   "/admin/access-urls/:id/revoke",
   authenticate,
   adminOnly,

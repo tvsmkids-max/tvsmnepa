@@ -947,6 +947,25 @@ class ManagementService {
     return rows.map((r) => (r.keyHashed ? { ...r, secretKey: undefined } : r));
   }
 
+  async updateAccessUrl(id, { label, expiresAt }) {
+    if (!require("mongoose").Types.ObjectId.isValid(id)) return null;
+    const set = {};
+    if (label !== undefined) {
+      const l = String(label).trim();
+      if (!l) throw Object.assign(new Error("Label is required."), { statusCode: 400 });
+      set.label = l.slice(0, 100);
+    }
+    if (expiresAt !== undefined) {
+      if (expiresAt === null || expiresAt === "") set.expiresAt = null;
+      else {
+        const d = new Date(expiresAt);
+        if (Number.isNaN(d.getTime())) throw Object.assign(new Error("Invalid expiry date."), { statusCode: 400 });
+        set.expiresAt = d;
+      }
+    }
+    return ManagementAccess.findByIdAndUpdate(id, { $set: set }, { new: true }).lean();
+  }
+
   async revokeAccessUrl(id) {
     return ManagementAccess.findByIdAndUpdate(
       id,

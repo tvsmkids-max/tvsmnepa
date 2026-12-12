@@ -160,6 +160,13 @@ router.delete(
   ),
 );
 router.patch(
+  "/schools/:id/features",
+  okId,
+  asyncHandler(async (req, res) =>
+    sendResponse(res).success({ message: "Saved", data: await schoolService.setFeatures(req.owner._id, req.params.id, req.body || {}, req.owner) }),
+  ),
+);
+router.patch(
   "/schools/:id/status",
   okId,
   asyncHandler(async (req, res) =>

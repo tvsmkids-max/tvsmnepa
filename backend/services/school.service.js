@@ -89,6 +89,25 @@ class SchoolService {
     return doc.toObject();
   }
 
+  /** Switch API access / management links on or off for one school (owner only). Only booleans are accepted. */
+  async setFeatures(ownerId, id, body, actor) {
+    const set = {};
+    for (const key of ["externalApi", "managementLinks"]) {
+      if (body[key] === undefined) continue;
+      if (typeof body[key] !== "boolean") throw fail("Feature switches must be true or false");
+      set[`features.${key}`] = body[key];
+    }
+    if (!Object.keys(set).length) throw fail("Nothing to change");
+    const doc = await School.findByIdAndUpdate(id, { $set: { ...set, updatedBy: ownerId } }, { new: true });
+    if (!doc) throw fail("School not found", 404);
+    require("./tenant.service").clearCache();
+    if (actor) {
+      const f = doc.features || {};
+      await schoolUserService._audit(actor, "SCHOOL_FEATURES_CHANGED", doc, `API access ${f.externalApi === false ? "off" : "on"}, management links ${f.managementLinks === false ? "off" : "on"}`);
+    }
+    return doc.toObject();
+  }
+
   async setStatus(ownerId, id, status, actor) {
     if (!Object.values(SCHOOL_STATUS).includes(status)) throw fail("Invalid status");
     const doc = await School.findByIdAndUpdate(id, { $set: { status, updatedBy: ownerId } }, { new: true });

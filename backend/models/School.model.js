@@ -31,6 +31,11 @@ const schoolSchema = new mongoose.Schema(
     email: { type: String, trim: true, lowercase: true, maxlength: 120, default: "" },
     timezone: { type: String, trim: true, default: "Asia/Kolkata", maxlength: 60 },
     status: { type: String, enum: Object.values(SCHOOL_STATUS), default: SCHOOL_STATUS.ACTIVE },
+    // Features the platform owner can switch off for this school. Both are on unless the owner turns them off.
+    features: {
+      externalApi: { type: Boolean, default: true },
+      managementLinks: { type: Boolean, default: true },
+    },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "Owner", default: null },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Owner", default: null },
   },
