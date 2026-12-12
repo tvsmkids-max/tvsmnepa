@@ -89,6 +89,15 @@ const createAccessUrl = asyncHandler(async (req, res) => {
   });
 });
 
+const updateAccessUrl = asyncHandler(async (req, res) => {
+  const access = await managementService.updateAccessUrl(req.params.id, req.body || {});
+  if (!access) return sendResponse(res).notFound({ message: "Not found" });
+  return sendResponse(res).success({
+    message: "Access URL updated",
+    data: { ...access, secretKey: access.keyHashed ? undefined : access.secretKey },
+  });
+});
+
 const revokeAccessUrl = asyncHandler(async (req, res) => {
   const access = await managementService.revokeAccessUrl(req.params.id);
   if (!access) return sendResponse(res).notFound({ message: "Not found" });
@@ -105,6 +114,7 @@ const deleteAccessUrl = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  updateAccessUrl,
   validateAccess,
   getRangeOverview,
   getClassDetail,

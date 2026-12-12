@@ -44,6 +44,17 @@ const externalApiKeySchema = new mongoose.Schema(
       index: true,
     },
 
+    // What this key may read. Empty scopes = every endpoint (how older keys behave).
+    scopes: { type: [String], default: [] },
+    // Share counts and scholar numbers only; no student or parent names.
+    hidePersonalDetails: { type: Boolean, default: false },
+    // Empty = all classes. Otherwise only these classes (school-wide summaries are then off).
+    allowedClassIds: { type: [mongoose.Schema.Types.ObjectId], default: [] },
+    // Only the last N days of attendance (null = no limit).
+    maxPastDays: { type: Number, default: null },
+    // Requests allowed per minute for this key (null = no extra limit).
+    rateLimitPerMinute: { type: Number, default: null },
+
     expiresAt: {
       type: Date,
       default: null,
@@ -104,6 +115,12 @@ externalApiKeySchema.statics.validateKey = async function (rawKey) {
   }
 
   return keyDoc;
+};
+
+// Finds a key whether or not it is still valid (used only to record why a request was refused).
+externalApiKeySchema.statics.findAnyByKey = async function (rawKey) {
+  if (!rawKey || typeof rawKey !== "string") return null;
+  return this.findOne({ keyHash: this.hashKey(rawKey.trim()) }).select("+school").lean();
 };
 
 externalApiKeySchema.statics.logUsage = async function (keyId, ip) {

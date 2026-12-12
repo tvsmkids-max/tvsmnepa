@@ -174,6 +174,20 @@ export const useCreateAccessUrl = () => {
   });
 };
 
+export const useUpdateAccessUrl = () => {
+  const qc = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  return useMutation({
+    mutationFn: ({ id, ...data }) => managementAdminApi.updateAccessUrl(id, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: managementKeys.accessUrls() });
+      enqueueSnackbar("Link updated", { variant: "success" });
+    },
+    onError: (err) =>
+      enqueueSnackbar(err.response?.data?.message || "Failed", { variant: "error" }),
+  });
+};
+
 export const useRevokeAccessUrl = () => {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();

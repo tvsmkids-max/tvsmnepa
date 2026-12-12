@@ -10,6 +10,7 @@ const { adminOnly } = require("../middlewares/rbac.middleware");
 const {
   enforceReadOnly,
   validateExternalApiKey,
+  enforceKeyPolicy,
 } = require("../middlewares/externalApiAuth.middleware");
 
 // Dedicated rate limiter for external read-only consumers
@@ -41,6 +42,12 @@ router.post(
   externalApiController.createKey,
 );
 router.patch(
+  "/admin/keys/:id",
+  authenticate,
+  adminOnly,
+  externalApiController.updateKey,
+);
+router.patch(
   "/admin/keys/:id/revoke",
   authenticate,
   adminOnly,
@@ -59,6 +66,7 @@ router.delete(
 router.use(externalReadLimiter);
 router.use(enforceReadOnly);
 router.use(validateExternalApiKey);
+router.use(enforceKeyPolicy);
 
 router.get("/status", externalApiController.getStatus);
 router.get("/sessions", externalApiController.getSessions);

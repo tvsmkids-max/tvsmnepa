@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Paper,
-  Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
 import SchoolUsersDialog from "./SchoolUsersDialog";
 import ownerApi from "../../api/ownerApi";
@@ -129,6 +129,15 @@ export default function OwnerSchoolsPage() {
     }
   };
 
+  const setFeature = async (s, key, value) => {
+    try {
+      await ownerApi.setSchoolFeatures(s._id, { [key]: value });
+      load();
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Could not change this setting");
+    }
+  };
+
   const toggle = async (s) => {
     const next = s.status === "active" ? "suspended" : "active";
     if (next === "suspended" && !window.confirm(`Suspend ${s.name}? Its users will not be able to sign in (data is kept).`)) return;
@@ -157,6 +166,8 @@ export default function OwnerSchoolsPage() {
                 <TableCell>School</TableCell>
                 <TableCell>UDISE</TableCell>
                 <TableCell>Status</TableCell>
+                <TableCell>API access</TableCell>
+                <TableCell>Mgmt links</TableCell>
                 <TableCell />
               </TableRow>
             </TableHead>
@@ -167,6 +178,12 @@ export default function OwnerSchoolsPage() {
                   <TableCell>{s.name}</TableCell>
                   <TableCell>{s.udiseCode || "—"}</TableCell>
                   <TableCell><Chip size="small" label={s.status} color={s.status === "active" ? "success" : s.status === "archived" ? "default" : "warning"} /></TableCell>
+                  <TableCell>
+                    <Switch size="small" checked={s.features?.externalApi !== false} onChange={(e) => setFeature(s, "externalApi", e.target.checked)} inputProps={{ "aria-label": `API access for ${s.name}` }} />
+                  </TableCell>
+                  <TableCell>
+                    <Switch size="small" checked={s.features?.managementLinks !== false} onChange={(e) => setFeature(s, "managementLinks", e.target.checked)} inputProps={{ "aria-label": `Management links for ${s.name}` }} />
+                  </TableCell>
                   <TableCell align="right">
                     <Button size="small" onClick={() => setDialog(s._id)}>Edit</Button>
                     <Button size="small" onClick={() => setUsersOf(s)}>Users</Button>
@@ -182,7 +199,7 @@ export default function OwnerSchoolsPage() {
                 </TableRow>
               ))}
               {rows.length === 0 && (
-                <TableRow><TableCell colSpan={5}><Typography variant="body2" color="text.secondary">No schools yet.</Typography></TableCell></TableRow>
+                <TableRow><TableCell colSpan={7}><Typography variant="body2" color="text.secondary">No schools yet.</Typography></TableCell></TableRow>
               )}
             </TableBody>
           </Table>

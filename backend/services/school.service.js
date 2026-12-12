@@ -18,6 +18,7 @@ const brief = (s) => ({
   code: s.code,
   name: s.name,
   status: s.status,
+  features: { externalApi: !s.features || s.features.externalApi !== false, managementLinks: !s.features || s.features.managementLinks !== false },
   logo: s.logo || null,
   udiseCode: s.udiseCode,
   createdAt: s.createdAt,
@@ -86,6 +87,25 @@ class SchoolService {
     if (!doc.name.trim()) throw fail("School name is required");
     doc.updatedBy = ownerId;
     await doc.save();
+    return doc.toObject();
+  }
+
+  /** Switch API access / management links on or off for one school (owner only). Only booleans are accepted. */
+  async setFeatures(ownerId, id, body, actor) {
+    const set = {};
+    for (const key of ["externalApi", "managementLinks"]) {
+      if (body[key] === undefined) continue;
+      if (typeof body[key] !== "boolean") throw fail("Feature switches must be true or false");
+      set[`features.${key}`] = body[key];
+    }
+    if (!Object.keys(set).length) throw fail("Nothing to change");
+    const doc = await School.findByIdAndUpdate(id, { $set: { ...set, updatedBy: ownerId } }, { new: true });
+    if (!doc) throw fail("School not found", 404);
+    require("./tenant.service").clearCache();
+    if (actor) {
+      const f = doc.features || {};
+      await schoolUserService._audit(actor, "SCHOOL_FEATURES_CHANGED", doc, `API access ${f.externalApi === false ? "off" : "on"}, management links ${f.managementLinks === false ? "off" : "on"}`);
+    }
     return doc.toObject();
   }
 

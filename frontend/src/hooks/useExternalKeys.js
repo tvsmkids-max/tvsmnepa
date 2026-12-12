@@ -35,6 +35,21 @@ export const useCreateExternalKey = () => {
   });
 };
 
+export const useUpdateExternalKey = () => {
+  const qc = useQueryClient();
+  const { enqueueSnackbar } = useSnackbar();
+  return useMutation({
+    mutationFn: ({ id, ...data }) => externalKeyApi.updateKey(id, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: externalKeyQueryKeys.list() });
+      enqueueSnackbar("API key updated", { variant: "success" });
+    },
+    onError: (err) => {
+      enqueueSnackbar(err.response?.data?.message || "Failed to update API key", { variant: "error" });
+    },
+  });
+};
+
 export const useRevokeExternalKey = () => {
   const qc = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();

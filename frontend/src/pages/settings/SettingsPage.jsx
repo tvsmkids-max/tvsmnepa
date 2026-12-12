@@ -33,8 +33,6 @@ import useSettings from "../../hooks/useSettings";
 import sessionApi from "../../api/sessionApi";
 
 // ✅ NEW: Import Management Access Section
-import ManagementAccessSection from "./components/ManagementAccessSection";
-import ExternalApiSection from "./components/ExternalApiSection";
 import SchoolImagesSection from "./components/SchoolImagesSection";
 
 const TIMEZONES = [
@@ -549,8 +547,6 @@ const SettingsPage = () => {
               (Positioned at the end, before save panel)
           ═══════════════════════════════════════════════════════ */}
           <SchoolImagesSection />
-          <ManagementAccessSection />
-          <ExternalApiSection />
         </Grid>
 
         {/* ── SAVE PANEL ── */}
