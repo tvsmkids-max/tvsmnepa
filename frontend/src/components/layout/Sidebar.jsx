@@ -106,6 +106,8 @@ const adminNav = [
     icon: <SettingsOutlinedIcon />,
     children: [
       { label: "Backup", path: "/backup" },
+      { label: "Management Links", path: "/integrations/management-links" },
+      { label: "API Access", path: "/integrations/api-access" },
       { label: "Settings", path: "/settings" },
     ],
   },

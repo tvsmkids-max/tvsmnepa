@@ -30,6 +30,7 @@ import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import AnalyticsOutlinedIcon from "@mui/icons-material/AnalyticsOutlined";
 import BeachAccessOutlinedIcon from "@mui/icons-material/BeachAccessOutlined";
 import VpnKeyOutlinedIcon from "@mui/icons-material/VpnKeyOutlined";
+import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
 import { examMenuPathFor } from "../../utils/routeAccess";
 import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
@@ -160,7 +161,8 @@ const MobileBottomNav = () => {
       path: "/backup",
     },
     { label: "Settings", icon: <SettingsOutlinedIcon />, path: "/settings" },
-    { label: "API Keys", icon: <VpnKeyOutlinedIcon />, path: "/settings#api-keys" },
+    { label: "Management Links", icon: <LinkOutlinedIcon />, path: "/integrations/management-links" },
+    { label: "API Access", icon: <VpnKeyOutlinedIcon />, path: "/integrations/api-access" },
   ];
 
   // ─── CLASS USER MORE ITEMS ───

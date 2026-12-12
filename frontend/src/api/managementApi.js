@@ -44,6 +44,8 @@ export const managementAdminApi = {
   listAccessUrls: () => axiosInstance.get("/management/admin/access-urls"),
   createAccessUrl: (data) =>
     axiosInstance.post("/management/admin/access-urls", data),
+  updateAccessUrl: (id, data) =>
+    axiosInstance.patch(`/management/admin/access-urls/${id}`, data),
   revokeAccessUrl: (id) =>
     axiosInstance.patch(`/management/admin/access-urls/${id}/revoke`),
   deleteAccessUrl: (id) =>

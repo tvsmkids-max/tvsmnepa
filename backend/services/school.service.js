@@ -18,6 +18,7 @@ const brief = (s) => ({
   code: s.code,
   name: s.name,
   status: s.status,
+  features: { externalApi: !s.features || s.features.externalApi !== false, managementLinks: !s.features || s.features.managementLinks !== false },
   logo: s.logo || null,
   udiseCode: s.udiseCode,
   createdAt: s.createdAt,

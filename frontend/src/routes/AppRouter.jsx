@@ -38,6 +38,8 @@ const SessionManagePage = lazy(
   () => import("../pages/sessions/SessionManagePage"),
 );
 const SettingsPage = lazy(() => import("../pages/settings/SettingsPage"));
+const ApiAccessPage = lazy(() => import("../pages/integrations/ApiAccessPage"));
+const ManagementLinksPage = lazy(() => import("../pages/integrations/ManagementLinksPage"));
 
 // ─── Attendance ───
 const MarkAttendancePage = lazy(
@@ -256,6 +258,24 @@ const AppRouter = () => (
             element={
               <RoleRoute roles={["admin"]}>
                 <SettingsPage />
+              </RoleRoute>
+            }
+          />
+
+          {/* ─── System: API access and management links (Admin only) ─── */}
+          <Route
+            path="integrations/api-access"
+            element={
+              <RoleRoute roles={["admin"]}>
+                <ApiAccessPage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="integrations/management-links"
+            element={
+              <RoleRoute roles={["admin"]}>
+                <ManagementLinksPage />
               </RoleRoute>
             }
           />
